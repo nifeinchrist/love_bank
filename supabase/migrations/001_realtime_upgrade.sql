@@ -169,3 +169,108 @@ $$;
 
 revoke all on function public.fund_savings_goal(uuid, numeric) from public;
 grant execute on function public.fund_savings_goal(uuid, numeric) to authenticated;
+
+-- 4) Create a savings goal
+create or replace function public.create_savings_goal(
+  p_goal_name text,
+  p_target_amount numeric
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_user_id uuid := auth.uid();
+begin
+  if v_user_id is null then
+    raise exception 'Authentication required';
+  end if;
+
+  if length(trim(p_goal_name)) < 2 then
+    raise exception 'Goal name must contain at least 2 characters';
+  end if;
+
+  if p_target_amount is null or p_target_amount <= 0 then
+    raise exception 'Target amount must be greater than zero';
+  end if;
+
+  insert into public.savings_goals (
+    user_id,
+    goal_name,
+    target_amount,
+    saved_amount
+  )
+  values (v_user_id, trim(p_goal_name), p_target_amount, 0);
+end;
+$$;
+
+revoke all on function public.create_savings_goal(text, numeric) from public;
+grant execute on function public.create_savings_goal(text, numeric) to authenticated;
+
+-- 5) Record demo wallet credits, debits, and external transfers
+create or replace function public.record_demo_transaction(
+  p_amount numeric,
+  p_description text,
+  p_type text
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_user_id uuid := auth.uid();
+  v_balance numeric;
+begin
+  if v_user_id is null then
+    raise exception 'Authentication required';
+  end if;
+
+  if p_amount is null or p_amount <= 0 or p_amount > 1000000 then
+    raise exception 'Amount must be between ₦1 and ₦1,000,000';
+  end if;
+
+  if p_type not in ('demo_credit', 'demo_debit') then
+    raise exception 'Invalid demo transaction type';
+  end if;
+
+  select demo_balance into v_balance
+  from public.wallets
+  where user_id = v_user_id
+  for update;
+
+  if v_balance is null then
+    raise exception 'Wallet not found';
+  end if;
+
+  if p_type = 'demo_debit' and v_balance < p_amount then
+    raise exception 'Insufficient wallet balance';
+  end if;
+
+  update public.wallets
+  set demo_balance = demo_balance + case
+    when p_type = 'demo_credit' then p_amount
+    else -p_amount
+  end
+  where user_id = v_user_id;
+
+  insert into public.transactions (
+    user_id,
+    amount,
+    transaction_type,
+    description,
+    status
+  )
+  values (
+    v_user_id,
+    p_amount,
+    p_type,
+    coalesce(nullif(trim(p_description), ''), 'Demo transaction'),
+    'completed'
+  );
+end;
+$$;
+
+revoke all on function public.record_demo_transaction(numeric, text, text) from public;
+grant execute on function public.record_demo_transaction(numeric, text, text) to authenticated;

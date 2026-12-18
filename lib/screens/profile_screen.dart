@@ -132,10 +132,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(height: 20),
 
               // PROFILE AVATAR
-              const CircleAvatar(
-                radius: 50,
-                backgroundColor: Color(0xFF7952B3),
-                child: Icon(Icons.person, size: 55, color: Colors.white),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(50),
+                child: Image.asset(
+                  'assets/images/love_bank_logo.png',
+                  width: 100,
+                  height: 100,
+                  fit: BoxFit.cover,
+                ),
               ),
 
               const SizedBox(height: 20),

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'app_theme.dart';
+import 'navigation/app_routes.dart';
 import 'screens/login_screen.dart';
 import 'screens/main_shell.dart';
 
@@ -19,10 +21,7 @@ Future<void> main() async {
     defaultValue: _defaultSupabasePublishableKey,
   );
 
-  await Supabase.initialize(
-    url: supabaseUrl,
-    publishableKey: supabaseKey,
-  );
+  await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseKey);
 
   runApp(const LoveBank());
 }
@@ -37,11 +36,8 @@ class LoveBank extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Love Bank',
-      theme: ThemeData(
-        useMaterial3: true,
-        scaffoldBackgroundColor: const Color(0xFFF8F7FC),
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF7952B3)),
-      ),
+      theme: AppTheme.light,
+      routes: AppRoutes.routes,
       home: StreamBuilder<AuthState>(
         stream: supabase.auth.onAuthStateChange,
         builder: (context, snapshot) {

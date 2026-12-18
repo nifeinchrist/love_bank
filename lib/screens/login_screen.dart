@@ -97,13 +97,17 @@ class _LoginScreenState extends State<LoginScreen> {
               children: [
                 const SizedBox(height: 30),
 
-                const Icon(
-                  Icons.account_balance_wallet,
-                  size: 75,
-                  color: Color(0xFF7952B3),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(24),
+                  child: Image.asset(
+                    'assets/images/love_bank_logo.png',
+                    width: 210,
+                    height: 210,
+                    fit: BoxFit.contain,
+                  ),
                 ),
 
-                const SizedBox(height: 20),
+                const SizedBox(height: 8),
 
                 const Text(
                   'Love Bank',

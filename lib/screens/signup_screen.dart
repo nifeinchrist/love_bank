@@ -119,6 +119,17 @@ class _SignupScreenState extends State<SignupScreen> {
             children: [
               const SizedBox(height: 20),
 
+              Center(
+                child: Image.asset(
+                  'assets/images/love_bank_logo.png',
+                  width: 150,
+                  height: 150,
+                  fit: BoxFit.contain,
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
               const Text(
                 'Join Love Bank ❤️',
                 style: TextStyle(fontSize: 27, fontWeight: FontWeight.bold),

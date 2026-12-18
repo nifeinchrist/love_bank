@@ -75,7 +75,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 final note = noteController.text.trim();
                 final description = note.isNotEmpty
                     ? note
-                    : (isCredit ? 'Wallet top-up (Demo)' : 'Wallet withdrawal (Demo)');
+                    : (isCredit
+                          ? 'Wallet top-up (Demo)'
+                          : 'Wallet withdrawal (Demo)');
 
                 await supabase.rpc(
                   'record_demo_transaction',
@@ -86,9 +88,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   },
                 );
 
-                if (!mounted) return;
+                if (!mounted || !sheetContext.mounted) return;
                 Navigator.of(sheetContext).pop();
-                ScaffoldMessenger.of(this.context).showSnackBar(
+                ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(
                       isCredit
@@ -99,9 +101,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 );
               } on PostgrestException catch (error) {
                 if (mounted) {
-                  ScaffoldMessenger.of(this.context).showSnackBar(
-                    SnackBar(content: Text(error.message)),
-                  );
+                  ScaffoldMessenger.of(
+                    this.context,
+                  ).showSnackBar(SnackBar(content: Text(error.message)));
                 }
               } catch (_) {
                 if (mounted) {
@@ -130,7 +132,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    isCredit ? 'Add Money (Demo Top-Up)' : 'Withdraw Funds (Demo)',
+                    isCredit
+                        ? 'Add Money (Demo Top-Up)'
+                        : 'Withdraw Funds (Demo)',
                     style: const TextStyle(
                       fontSize: 19,
                       fontWeight: FontWeight.bold,
@@ -165,7 +169,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     controller: noteController,
                     decoration: InputDecoration(
                       labelText: 'Note (optional)',
-                      hintText: isCredit ? 'e.g. Salary top-up' : 'e.g. Cash out',
+                      hintText: isCredit
+                          ? 'e.g. Salary top-up'
+                          : 'e.g. Cash out',
                       border: const OutlineInputBorder(),
                     ),
                   ),
@@ -225,10 +231,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           : null;
                       final displayName =
                           profile?['full_name']?.toString().trim().isNotEmpty ==
-                                  true
-                              ? profile!['full_name'].toString()
-                              : (user?.userMetadata?['full_name']?.toString() ??
-                                  'Welcome');
+                              true
+                          ? profile!['full_name'].toString()
+                          : (user?.userMetadata?['full_name']?.toString() ??
+                                'Welcome');
 
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -254,7 +260,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     borderRadius: BorderRadius.circular(24),
                     onTap: () => widget.onSelectTab?.call(4),
                     child: CircleAvatar(
-                      backgroundColor: HomeScreen.purple.withValues(alpha: 0.12),
+                      backgroundColor: HomeScreen.purple.withValues(
+                        alpha: 0.12,
+                      ),
                       child: const Icon(Icons.person, color: HomeScreen.purple),
                     ),
                   ),
@@ -409,7 +417,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             (transaction['amount'] as num?)?.toDouble() ?? 0;
                         final type =
                             transaction['transaction_type']?.toString() ?? '';
-                        final isIncome = type.endsWith('_credit') ||
+                        final isIncome =
+                            type.endsWith('_credit') ||
                             type == 'credit' ||
                             type == 'savings_withdrawal';
                         final description =
