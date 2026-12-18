@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'main_shell.dart';
 import 'signup_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -44,12 +43,8 @@ class _LoginScreenState extends State<LoginScreen> {
       );
 
       if (!mounted) return;
-
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (context) => const MainShell()),
-        (route) => false,
-      );
+      // Let the root AuthState StreamBuilder in main.dart swap to MainShell.
+      Navigator.popUntil(context, (route) => route.isFirst);
     } on AuthException catch (error) {
       showMessage(error.message);
     } catch (error) {

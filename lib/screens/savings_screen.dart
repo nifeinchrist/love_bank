@@ -82,6 +82,66 @@ class _SavingsScreenState extends State<SavingsScreen> {
     ).showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Future<void> _fundGoal(Map<String, dynamic> goal) async {
+    final fundController = TextEditingController();
+    final goalName = goal['goal_name']?.toString() ?? 'Savings Goal';
+    final goalId = goal['id']?.toString();
+    if (goalId == null) return;
+
+    final amount = await showDialog<double>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Fund "$goalName"'),
+        content: TextField(
+          controller: fundController,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(
+            labelText: 'Amount to move from wallet (NGN)',
+            prefixText: '₦ ',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final parsed = double.tryParse(fundController.text.trim());
+              if (parsed == null || parsed <= 0) {
+                showMessage('Enter a valid amount.');
+                return;
+              }
+              Navigator.pop(dialogContext, parsed);
+            },
+            child: const Text('Fund Goal'),
+          ),
+        ],
+      ),
+    );
+
+    if (amount == null || !mounted) return;
+
+    setState(() => isLoading = true);
+    try {
+      await supabase.rpc(
+        'fund_savings_goal',
+        params: {'p_goal_id': goalId, 'p_amount': amount},
+      );
+      if (!mounted) return;
+      showMessage('Added ₦${amount.toStringAsFixed(2)} to $goalName!');
+    } on PostgrestException catch (error) {
+      if (!mounted) return;
+      showMessage(error.message);
+    } catch (_) {
+      if (!mounted) return;
+      showMessage('Unable to fund savings goal.');
+    } finally {
+      if (mounted) setState(() => isLoading = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -175,11 +235,18 @@ class _SavingsScreenState extends State<SavingsScreen> {
 
                 return Column(
                   children: goals.map((goal) {
-                    final target = (goal['target_amount'] as num).toDouble();
+                    final target =
+                        (goal['target_amount'] as num?)?.toDouble() ?? 0.0;
 
-                    final saved = (goal['saved_amount'] as num).toDouble();
+                    final saved =
+                        (goal['saved_amount'] as num?)?.toDouble() ?? 0.0;
 
-                    final progress = (saved / target).clamp(0.0, 1.0);
+                    final progress = target > 0
+                        ? (saved / target).clamp(0.0, 1.0)
+                        : 0.0;
+
+                    final goalName =
+                        goal['goal_name']?.toString() ?? 'Savings Goal';
 
                     return Card(
                       margin: const EdgeInsets.only(bottom: 15),
@@ -188,12 +255,26 @@ class _SavingsScreenState extends State<SavingsScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              goal['goal_name'],
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.bold,
-                              ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    goalName,
+                                    style: const TextStyle(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                                TextButton.icon(
+                                  onPressed: isLoading
+                                      ? null
+                                      : () => _fundGoal(goal),
+                                  icon: const Icon(Icons.add_circle_outline),
+                                  label: const Text('Fund'),
+                                ),
+                              ],
                             ),
 
                             const SizedBox(height: 12),

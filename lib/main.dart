@@ -3,12 +3,25 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'screens/login_screen.dart';
 import 'screens/main_shell.dart';
 
+const _defaultSupabaseUrl = 'https://fbjejeauzubddexeuxly.supabase.co';
+const _defaultSupabasePublishableKey =
+    'sb_publishable_9MWxOAoOiIxpfcVLS2vxUg_QwFc5usN';
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  const supabaseUrl = String.fromEnvironment(
+    'SUPABASE_URL',
+    defaultValue: _defaultSupabaseUrl,
+  );
+  const supabaseKey = String.fromEnvironment(
+    'SUPABASE_PUBLISHABLE_KEY',
+    defaultValue: _defaultSupabasePublishableKey,
+  );
+
   await Supabase.initialize(
-    url: 'https://fbjejeauzubddexeuxly.supabase.co',
-    publishableKey: 'sb_publishable_9MWxOAoOiIxpfcVLS2vxUg_QwFc5usN',
+    url: supabaseUrl,
+    publishableKey: supabaseKey,
   );
 
   runApp(const LoveBank());

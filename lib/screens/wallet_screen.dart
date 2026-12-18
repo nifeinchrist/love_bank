@@ -1,12 +1,49 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-class WalletScreen extends StatelessWidget {
+class WalletScreen extends StatefulWidget {
   const WalletScreen({super.key});
 
   @override
+  State<WalletScreen> createState() => _WalletScreenState();
+}
+
+class _WalletScreenState extends State<WalletScreen> {
+  final supabase = Supabase.instance.client;
+
+  late final Stream<List<Map<String, dynamic>>> _walletStream;
+  late final Stream<List<Map<String, dynamic>>> _transactionStream;
+
+  @override
+  void initState() {
+    super.initState();
+    final user = supabase.auth.currentUser;
+    if (user != null) {
+      _walletStream = supabase
+          .from('wallets')
+          .stream(primaryKey: ['id'])
+          .eq('user_id', user.id);
+
+      _transactionStream = supabase
+          .from('transactions')
+          .stream(primaryKey: ['id'])
+          .eq('user_id', user.id)
+          .order('created_at', ascending: false);
+    } else {
+      _walletStream = const Stream.empty();
+      _transactionStream = const Stream.empty();
+    }
+  }
+
+  String _formatDate(dynamic raw) {
+    final date = DateTime.tryParse(raw?.toString() ?? '');
+    if (date == null) return 'Recently';
+    final local = date.toLocal().toString();
+    return local.length >= 16 ? local.substring(0, 16) : local;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final supabase = Supabase.instance.client;
     final user = supabase.auth.currentUser;
 
     if (user == null) {
@@ -14,17 +51,6 @@ class WalletScreen extends StatelessWidget {
         body: Center(child: Text('Please log in to view your wallet.')),
       );
     }
-
-    final walletStream = supabase
-        .from('wallets')
-        .stream(primaryKey: ['id'])
-        .eq('user_id', user.id);
-
-    final transactionStream = supabase
-        .from('transactions')
-        .stream(primaryKey: ['id'])
-        .eq('user_id', user.id)
-        .order('created_at', ascending: false);
 
     return Scaffold(
       appBar: AppBar(title: const Text('My Wallet'), centerTitle: true),
@@ -41,7 +67,7 @@ class WalletScreen extends StatelessWidget {
             const SizedBox(height: 12),
 
             StreamBuilder<List<Map<String, dynamic>>>(
-              stream: walletStream,
+              stream: _walletStream,
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
                   return const Text(
@@ -61,10 +87,11 @@ class WalletScreen extends StatelessWidget {
                   return const Text('Your wallet is not available yet.');
                 }
 
-                final balance = (wallets.first['demo_balance'] as num)
-                    .toDouble();
+                final balance =
+                    (wallets.first['demo_balance'] as num?)?.toDouble() ?? 0.0;
 
-                final currency = wallets.first['currency'] ?? 'NGN';
+                final currency =
+                    wallets.first['currency']?.toString() ?? 'NGN';
 
                 return Container(
                   width: double.infinity,
@@ -119,7 +146,7 @@ class WalletScreen extends StatelessWidget {
             const SizedBox(height: 15),
 
             StreamBuilder<List<Map<String, dynamic>>>(
-              stream: transactionStream,
+              stream: _transactionStream,
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
                   return const Text(
@@ -151,18 +178,22 @@ class WalletScreen extends StatelessWidget {
 
                 return Column(
                   children: transactions.map((transaction) {
-                    final amount = (transaction['amount'] as num).toDouble();
+                    final amount =
+                        (transaction['amount'] as num?)?.toDouble() ?? 0.0;
 
                     final type =
-                        transaction['transaction_type'] ?? 'Transaction';
+                        transaction['transaction_type']?.toString() ??
+                        'Transaction';
 
-                    final description = transaction['description'] ?? '';
+                    final isIncome = type.endsWith('_credit') ||
+                        type == 'credit' ||
+                        type == 'savings_withdrawal';
 
-                    final status = transaction['status'] ?? 'demo';
+                    final description =
+                        transaction['description']?.toString() ?? '';
 
-                    final date = DateTime.tryParse(
-                      transaction['created_at'] ?? '',
-                    );
+                    final status =
+                        transaction['status']?.toString() ?? 'demo';
 
                     return Card(
                       margin: const EdgeInsets.only(bottom: 12),
@@ -171,20 +202,25 @@ class WalletScreen extends StatelessWidget {
                           backgroundColor: const Color(
                             0xFF7952B3,
                           ).withValues(alpha: 0.12),
-                          child: const Icon(
-                            Icons.receipt_long,
-                            color: Color(0xFF7952B3),
+                          child: Icon(
+                            isIncome
+                                ? Icons.arrow_downward
+                                : Icons.arrow_upward,
+                            color: const Color(0xFF7952B3),
                           ),
                         ),
                         title: Text(description),
                         subtitle: Text(
                           '$type • $status\n'
-                          '${date?.toLocal().toString().substring(0, 16) ?? ''}',
+                          '${_formatDate(transaction['created_at'])}',
                         ),
                         isThreeLine: true,
                         trailing: Text(
-                          '₦${amount.toStringAsFixed(2)}',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
+                          '${isIncome ? '+' : '-'} ₦${amount.toStringAsFixed(2)}',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: isIncome ? Colors.green : Colors.red,
+                          ),
                         ),
                       ),
                     );

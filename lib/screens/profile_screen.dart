@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'login_screen.dart';
-
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -107,12 +105,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       await supabase.auth.signOut();
 
       if (!mounted) return;
-
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
-        (route) => false,
-      );
+      // AuthState StreamBuilder in main.dart handles returning to LoginScreen.
+      Navigator.popUntil(context, (route) => route.isFirst);
     } catch (error) {
       showMessage('Logout failed.');
     } finally {

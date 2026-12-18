@@ -15,12 +15,19 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   int selectedIndex = 0;
 
-  final List<Widget> pages = const [
-    HomeScreen(),
-    WalletScreen(),
-    TransferScreen(),
-    SavingsScreen(),
-    ProfileScreen(),
+  void _selectTab(int index) {
+    if (index == selectedIndex) return;
+    setState(() {
+      selectedIndex = index;
+    });
+  }
+
+  late final List<Widget> pages = [
+    HomeScreen(onSelectTab: _selectTab),
+    const WalletScreen(),
+    const TransferScreen(),
+    const SavingsScreen(),
+    const ProfileScreen(),
   ];
 
   @override
