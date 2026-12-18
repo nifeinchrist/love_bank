@@ -19,6 +19,8 @@ class LoveBank extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final supabase = Supabase.instance.client;
+
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Love Bank',
@@ -27,9 +29,15 @@ class LoveBank extends StatelessWidget {
         scaffoldBackgroundColor: const Color(0xFFF8F7FC),
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF7952B3)),
       ),
-      home: Supabase.instance.client.auth.currentSession == null
-          ? const LoginScreen()
-          : const MainShell(),
+      home: StreamBuilder<AuthState>(
+        stream: supabase.auth.onAuthStateChange,
+        builder: (context, snapshot) {
+          final session =
+              snapshot.data?.session ?? supabase.auth.currentSession;
+
+          return session == null ? const LoginScreen() : const MainShell();
+        },
+      ),
     );
   }
 }

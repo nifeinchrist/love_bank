@@ -1,146 +1,199 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class WalletScreen extends StatelessWidget {
   const WalletScreen({super.key});
 
-  static const Color purple = Color(0xFF7952B3);
-
   @override
   Widget build(BuildContext context) {
+    final supabase = Supabase.instance.client;
+    final user = supabase.auth.currentUser;
+
+    if (user == null) {
+      return const Scaffold(
+        body: Center(child: Text('Please log in to view your wallet.')),
+      );
+    }
+
+    final walletStream = supabase
+        .from('wallets')
+        .stream(primaryKey: ['id'])
+        .eq('user_id', user.id);
+
+    final transactionStream = supabase
+        .from('transactions')
+        .stream(primaryKey: ['id'])
+        .eq('user_id', user.id)
+        .order('created_at', ascending: false);
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'My Wallet',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        centerTitle: false,
-      ),
+      appBar: AppBar(title: const Text('My Wallet'), centerTitle: true),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Balance card
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF7952B3), Color(0xFFAC83E8)],
-                ),
-                borderRadius: BorderRadius.circular(22),
-              ),
-              child: const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Available Balance',
-                    style: TextStyle(color: Colors.white70),
-                  ),
-                  SizedBox(height: 12),
-                  Text(
-                    '₦250,000.00',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 30,
-                      fontWeight: FontWeight.bold,
+            const Text(
+              'Available Balance',
+              style: TextStyle(fontSize: 16, color: Colors.grey),
+            ),
+
+            const SizedBox(height: 12),
+
+            StreamBuilder<List<Map<String, dynamic>>>(
+              stream: walletStream,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return const Text(
+                    'Unable to load wallet.',
+                    style: TextStyle(color: Colors.red),
+                  );
+                }
+
+                if (snapshot.connectionState == ConnectionState.waiting &&
+                    !snapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                final wallets = snapshot.data ?? [];
+
+                if (wallets.isEmpty) {
+                  return const Text('Your wallet is not available yet.');
+                }
+
+                final balance = (wallets.first['demo_balance'] as num)
+                    .toDouble();
+
+                final currency = wallets.first['currency'] ?? 'NGN';
+
+                return Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(25),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF7952B3), Color(0xFF4A267F)],
                     ),
+                    borderRadius: BorderRadius.circular(20),
                   ),
-                  SizedBox(height: 20),
-                  Text(
-                    'LOVE BANK WALLET',
-                    style: TextStyle(color: Colors.white70, letterSpacing: 2),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '$currency DEMO BALANCE',
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 14,
+                        ),
+                      ),
+
+                      const SizedBox(height: 15),
+
+                      Text(
+                        '₦${balance.toStringAsFixed(2)}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 30,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+
+                      const SizedBox(height: 15),
+
+                      const Text(
+                        'Love Bank Demo Wallet',
+                        style: TextStyle(color: Colors.white70),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                );
+              },
             ),
 
             const SizedBox(height: 30),
 
             const Text(
-              'Wallet Actions',
-              style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
-            ),
-
-            const SizedBox(height: 18),
-
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                walletAction(Icons.add, 'Add Money'),
-                walletAction(Icons.send, 'Transfer'),
-                walletAction(Icons.download, 'Withdraw'),
-              ],
-            ),
-
-            const SizedBox(height: 35),
-
-            const Text(
               'Recent Transactions',
-              style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
 
             const SizedBox(height: 15),
 
-            transactionTile(
-              Icons.arrow_downward,
-              'Money Received',
-              '+₦20,000',
-              Colors.green,
-            ),
+            StreamBuilder<List<Map<String, dynamic>>>(
+              stream: transactionStream,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return const Text(
+                    'Unable to load transactions.',
+                    style: TextStyle(color: Colors.red),
+                  );
+                }
 
-            transactionTile(
-              Icons.shopping_bag_outlined,
-              'Payment',
-              '-₦5,000',
-              Colors.red,
-            ),
+                if (snapshot.connectionState == ConnectionState.waiting &&
+                    !snapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
 
-            transactionTile(
-              Icons.arrow_downward,
-              'Money Received',
-              '+₦10,000',
-              Colors.green,
+                final transactions = snapshot.data ?? [];
+
+                if (transactions.isEmpty) {
+                  return const Card(
+                    child: Padding(
+                      padding: EdgeInsets.all(25),
+                      child: Center(
+                        child: Text(
+                          'No transactions yet.',
+                          style: TextStyle(color: Colors.grey),
+                        ),
+                      ),
+                    ),
+                  );
+                }
+
+                return Column(
+                  children: transactions.map((transaction) {
+                    final amount = (transaction['amount'] as num).toDouble();
+
+                    final type =
+                        transaction['transaction_type'] ?? 'Transaction';
+
+                    final description = transaction['description'] ?? '';
+
+                    final status = transaction['status'] ?? 'demo';
+
+                    final date = DateTime.tryParse(
+                      transaction['created_at'] ?? '',
+                    );
+
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      child: ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: const Color(
+                            0xFF7952B3,
+                          ).withValues(alpha: 0.12),
+                          child: const Icon(
+                            Icons.receipt_long,
+                            color: Color(0xFF7952B3),
+                          ),
+                        ),
+                        title: Text(description),
+                        subtitle: Text(
+                          '$type • $status\n'
+                          '${date?.toLocal().toString().substring(0, 16) ?? ''}',
+                        ),
+                        isThreeLine: true,
+                        trailing: Text(
+                          '₦${amount.toStringAsFixed(2)}',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                );
+              },
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget walletAction(IconData icon, String title) {
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(17),
-          decoration: BoxDecoration(
-            color: purple.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Icon(icon, color: purple, size: 25),
-        ),
-        const SizedBox(height: 8),
-        Text(title, style: const TextStyle(fontSize: 12)),
-      ],
-    );
-  }
-
-  Widget transactionTile(
-    IconData icon,
-    String title,
-    String amount,
-    Color amountColor,
-  ) {
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: CircleAvatar(
-        backgroundColor: purple.withValues(alpha: 0.12),
-        child: Icon(icon, color: purple),
-      ),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-      trailing: Text(
-        amount,
-        style: TextStyle(color: amountColor, fontWeight: FontWeight.bold),
       ),
     );
   }

@@ -1,15 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
   static const Color purple = Color(0xFF7952B3);
   static const Color background = Color(0xFFF8F7FC);
 
   @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final supabase = Supabase.instance.client;
+
+  @override
   Widget build(BuildContext context) {
+    final user = supabase.auth.currentUser;
+
     return Scaffold(
-      backgroundColor: background,
+      backgroundColor: HomeScreen.background,
 
       body: SafeArea(
         child: SingleChildScrollView(
@@ -31,20 +41,12 @@ class HomeScreen extends StatelessWidget {
                       ),
 
                       SizedBox(height: 5),
-
-                      Text(
-                        'Love Bank ❤️',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
                     ],
                   ),
 
                   CircleAvatar(
-                    backgroundColor: purple.withValues(alpha: 0.12),
-                    child: const Icon(Icons.person, color: purple),
+                    backgroundColor: HomeScreen.purple.withValues(alpha: 0.12),
+                    child: const Icon(Icons.person, color: HomeScreen.purple),
                   ),
                 ],
               ),
@@ -52,57 +54,69 @@ class HomeScreen extends StatelessWidget {
               const SizedBox(height: 30),
 
               // BALANCE CARD
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(24),
+              if (user == null)
+                const Text('Please log in to view your balance.')
+              else
+                StreamBuilder<List<Map<String, dynamic>>>(
+                  stream: supabase
+                      .from('wallets')
+                      .stream(primaryKey: ['id'])
+                      .eq('user_id', user.id),
+                  builder: (context, snapshot) {
+                    final wallet = snapshot.data?.isNotEmpty == true
+                        ? snapshot.data!.first
+                        : null;
+                    final balance =
+                        (wallet?['demo_balance'] as num?)?.toDouble() ?? 0;
 
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF7952B3), Color(0xFFAD83D9)],
-                  ),
-
-                  borderRadius: BorderRadius.circular(25),
-                ),
-
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Available Balance (Demo)',
-                      style: TextStyle(color: Colors.white70, fontSize: 14),
-                    ),
-
-                    const SizedBox(height: 12),
-
-                    const Text(
-                      '₦ 250,000.00',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 30,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-
-                    const SizedBox(height: 25),
-
-                    const Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'LOVE BANK WALLET',
-                          style: TextStyle(
-                            color: Colors.white70,
-                            letterSpacing: 2,
-                            fontSize: 11,
-                          ),
+                    return Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF7952B3), Color(0xFFAD83D9)],
                         ),
-
-                        Icon(Icons.favorite, color: Colors.white),
-                      ],
-                    ),
-                  ],
+                        borderRadius: BorderRadius.circular(25),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Available Balance (Demo)',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 14,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            '₦ ${balance.toStringAsFixed(2)}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 30,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 25),
+                          const Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'LOVE BANK WALLET',
+                                style: TextStyle(
+                                  color: Colors.white70,
+                                  letterSpacing: 2,
+                                  fontSize: 11,
+                                ),
+                              ),
+                              Icon(Icons.favorite, color: Colors.white),
+                            ],
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
-              ),
 
               const SizedBox(height: 30),
 
@@ -137,71 +151,67 @@ class HomeScreen extends StatelessWidget {
                     'Recent Transactions',
                     style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
                   ),
-
-                  Text(
-                    'See all',
-                    style: TextStyle(
-                      color: purple,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
                 ],
               ),
 
               const SizedBox(height: 15),
+              if (user == null)
+                const Text('Please log in to view transactions.')
+              else
+                StreamBuilder<List<Map<String, dynamic>>>(
+                  stream: supabase
+                      .from('transactions')
+                      .stream(primaryKey: ['id'])
+                      .eq('user_id', user.id)
+                      .order('created_at', ascending: false),
+                  builder: (context, snapshot) {
+                    if (snapshot.hasError) {
+                      return const Text(
+                        'Unable to load transactions.',
+                        style: TextStyle(color: Colors.red),
+                      );
+                    }
 
-              const TransactionTile(
-                icon: Icons.arrow_downward,
-                title: 'Money Received',
-                date: 'Today, 10:30 AM',
-                amount: '+ ₦50,000',
-                isIncome: true,
-              ),
+                    final transactions = snapshot.data ?? [];
+                    if (transactions.isEmpty) {
+                      return const Text(
+                        'No transactions yet.',
+                        style: TextStyle(color: Colors.grey),
+                      );
+                    }
 
-              const TransactionTile(
-                icon: Icons.shopping_bag,
-                title: 'Shopping',
-                date: 'Yesterday, 2:15 PM',
-                amount: '- ₦15,000',
-                isIncome: false,
-              ),
+                    return Column(
+                      children: transactions.take(5).map((transaction) {
+                        final amount =
+                            (transaction['amount'] as num?)?.toDouble() ?? 0;
+                        final isIncome =
+                            transaction['transaction_type'] == 'demo_credit';
+                        final description =
+                            transaction['description']?.toString() ??
+                            'Transaction';
+                        final date = DateTime.tryParse(
+                          transaction['created_at']?.toString() ?? '',
+                        );
 
-              const TransactionTile(
-                icon: Icons.send,
-                title: 'Bank Transfer',
-                date: 'Yesterday, 11:00 AM',
-                amount: '- ₦10,000',
-                isIncome: false,
-              ),
+                        return TransactionTile(
+                          icon: isIncome
+                              ? Icons.arrow_downward
+                              : Icons.arrow_upward,
+                          title: description,
+                          date: date == null
+                              ? 'Recently'
+                              : date.toLocal().toString().substring(0, 16),
+                          amount:
+                              '${isIncome ? '+' : '-'} ₦${amount.toStringAsFixed(2)}',
+                          isIncome: isIncome,
+                        );
+                      }).toList(),
+                    );
+                  },
+                ),
             ],
           ),
         ),
-      ),
-
-      // BOTTOM NAVIGATION
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: 0,
-        selectedItemColor: purple,
-        unselectedItemColor: Colors.grey,
-        type: BottomNavigationBarType.fixed,
-
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
-
-          BottomNavigationBarItem(
-            icon: Icon(Icons.account_balance_wallet),
-            label: 'Wallet',
-          ),
-
-          BottomNavigationBarItem(
-            icon: Icon(Icons.swap_horiz),
-            label: 'Payments',
-          ),
-
-          BottomNavigationBarItem(icon: Icon(Icons.savings), label: 'Savings'),
-
-          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profile'),
-        ],
       ),
     );
   }
